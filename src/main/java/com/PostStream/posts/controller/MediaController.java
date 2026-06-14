@@ -1,5 +1,7 @@
 package com.PostStream.posts.controller;
 
+import com.PostStream.posts.service.MediaService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,14 +16,12 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/media")
 public class MediaController {
-    @PostMapping("/media")
+    @Autowired
+    private MediaService mediaService;
+
+    @PostMapping("/upload")
     public String upload(@RequestParam("file") MultipartFile file) throws IOException {
-        String fileName = UUID.randomUUID() + file.getOriginalFilename();
 
-        Path path = Paths.get("/uploads/" + fileName);
-
-        Files.write(path, file.getBytes());
-
-        return "/uploads/" + fileName;
+        return mediaService.upload(file);
     }
 }

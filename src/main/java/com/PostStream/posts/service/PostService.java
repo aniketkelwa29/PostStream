@@ -1,48 +1,82 @@
 package com.PostStream.posts.service;
 
 import com.PostStream.posts.dto.Postdto;
+import com.PostStream.posts.enums.PostStatus;
 import com.PostStream.posts.exception.PostNotFoundException;
 import com.PostStream.posts.mapper.PostMapper;
 import com.PostStream.posts.model.Post;
 import com.PostStream.posts.repository.PostRepository;
+import com.PostStream.posts.validator.MediaValidation;
+import com.PostStream.posts.validator.PlatformValidation;
+import com.PostStream.posts.validator.PostValidator;
+import com.PostStream.posts.validator.ScheduleValidation;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
+@Service
 public class PostService {
 
-    @Autowired
-    private PostRepository postRepository;
+      @Autowired
+      private PostRepository postRepository;
 
-    @Autowired
-    private PostMapper postMapper;
+      @Autowired
+      private PostMapper postMapper;
 
-    public List<Post> getAllPost() {
+      @Autowired
+      private PostValidator postValidator;
+
+      @Autowired
+      private PlatformValidation platformValidation;
+
+      @Autowired
+      private ScheduleValidation scheduleValidation;
+
+      @Autowired
+      private PostCompletionService postCompletionService;
+
+    public List<Post> getAllPost()
+    {
+
         return postRepository.findAll();
     }
 
-    public Post createPost(Postdto dto) {
+    public Post createPost(Postdto postdto)
+    {
+           postValidator.checkPostValidity(postdto);
+           platformValidation.checkPlatformValidity(postdto);
 
-        Post post = postMapper.toEntity(dto);
-        if (dto.getPostTime() != null) {
-            post.setPostTime(dto.getPostTime());
-            System.out.println(dto.getPostTime());
-        } else {
-            post.setPostTime(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
+        if (postdto.getPostStatus() == null)
+        {
+            postdto.setPostStatus(PostStatus.PENDING);
         }
-        return postRepository.save(post);
+        Post post = postMapper.toEntity(postdto);
+
+        if (postdto.getPostGenerationTime() != null)
+        {
+            post.setPostGenerationTime(postdto.getPostGenerationTime());
+        }
+        else
+        {
+            post.setPostGenerationTime(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
+        }
+
+        Post savedPost = postRepository.save(post);
+
+        return savedPost;
     }
 
     public Optional<Post> getPostById(String id) {
+
         return postRepository.findById(id);
     }
 
-    public Post updatePost(String id, Postdto dto) {
-        Post existingPost = (getPostById(id).orElseThrow(() -> new PostNotFoundException()));
+    public Post updatePost(String userId, Postdto dto) {
+        Post existingPost = (getPostById(userId).orElseThrow(() -> new PostNotFoundException()));
 
         existingPost.setTitle(dto.getTitle());
         existingPost.setContent(dto.getContent());
@@ -50,10 +84,12 @@ public class PostService {
         return postRepository.save(existingPost);
     }
 
-
-    public void deletePost(String id) {
+    public void deletePost(String id)
+    {
         postRepository.deleteById(id);
+
     }
-
-
+    public void deleteAll(){
+        postRepository.deleteAll();
+    }
 }

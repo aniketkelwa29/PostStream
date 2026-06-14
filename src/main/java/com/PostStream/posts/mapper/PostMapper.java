@@ -10,10 +10,12 @@ public class PostMapper {
     public Post toEntity(Postdto dto){
 
         Post post = new Post();
-
+        post.setId(dto.getId());
         post.setTitle(dto.getTitle());
+        post.setUserId(dto.getUserId());
         post.setContent(dto.getContent());
         post.setMediaUrls(dto.getMediaUrls());
+        post.setStatus(dto.getPostStatus());
         return post;
     }
 }

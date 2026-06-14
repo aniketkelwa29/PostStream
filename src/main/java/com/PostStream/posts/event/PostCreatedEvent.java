@@ -1,11 +1,8 @@
 package com.PostStream.posts.event;
-
 import lombok.Data;
-import org.springframework.stereotype.Component;
-
 import java.time.LocalDateTime;
+import java.util.List;
 
-@Component
 @Data
 public class PostCreatedEvent {
 
@@ -14,4 +11,6 @@ public class PostCreatedEvent {
 
     private LocalDateTime createdAt;
 
+    public PostCreatedEvent(String userId, String id, String title, String content, LocalDateTime postGenerationTime, List<String> platform) {
+    }
 }
