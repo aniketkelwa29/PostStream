@@ -6,7 +6,6 @@ import com.PostStream.posts.exception.PostNotFoundException;
 import com.PostStream.posts.mapper.PostMapper;
 import com.PostStream.posts.model.Post;
 import com.PostStream.posts.repository.PostRepository;
-import com.PostStream.posts.validator.MediaValidation;
 import com.PostStream.posts.validator.PlatformValidation;
 import com.PostStream.posts.validator.PostValidator;
 import com.PostStream.posts.validator.ScheduleValidation;
@@ -23,25 +22,17 @@ public class PostService {
 
       @Autowired
       private PostRepository postRepository;
-
       @Autowired
       private PostMapper postMapper;
-
       @Autowired
       private PostValidator postValidator;
-
       @Autowired
       private PlatformValidation platformValidation;
-
       @Autowired
       private ScheduleValidation scheduleValidation;
 
-      @Autowired
-      private PostCompletionService postCompletionService;
-
     public List<Post> getAllPost()
     {
-
         return postRepository.findAll();
     }
 
@@ -49,7 +40,7 @@ public class PostService {
     {
            postValidator.checkPostValidity(postdto);
            platformValidation.checkPlatformValidity(postdto);
-
+           scheduleValidation.checkSchedulerValidity(postdto);
         if (postdto.getPostStatus() == null)
         {
             postdto.setPostStatus(PostStatus.PENDING);
@@ -70,12 +61,14 @@ public class PostService {
         return savedPost;
     }
 
-    public Optional<Post> getPostById(String id) {
+    public Optional<Post> getPostById(String id)
+    {
 
         return postRepository.findById(id);
     }
 
-    public Post updatePost(String userId, Postdto dto) {
+    public Post updatePost(String userId, Postdto dto)
+    {
         Post existingPost = (getPostById(userId).orElseThrow(() -> new PostNotFoundException()));
 
         existingPost.setTitle(dto.getTitle());
@@ -89,7 +82,8 @@ public class PostService {
         postRepository.deleteById(id);
 
     }
-    public void deleteAll(){
+    public void deleteAll()
+    {
         postRepository.deleteAll();
     }
 }
