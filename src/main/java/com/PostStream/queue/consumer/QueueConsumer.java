@@ -26,10 +26,10 @@ public class QueueConsumer {
             return;
         }
 
-        System.out.println(
-                "Publishing Post : "
-                        + payload.getPostId()
-        );
+            System.out.println(
+                    "Publishing Post : "
+                            + payload.getPostId()
+            );
 
         // Future:
         // InstagramService.publish(payload);
