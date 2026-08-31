@@ -37,7 +37,7 @@ public class InstagramAuthController {
             @RequestParam String code,
             @RequestParam String state) {
 
-        instagramAuthService.exchangeCodeForAccessToken(code, state);
+        instagramAuthService.exchangeCodeForAccessToken(code);
 
         return ResponseEntity.ok("Instagram Account Connected Successfully.");
     }
