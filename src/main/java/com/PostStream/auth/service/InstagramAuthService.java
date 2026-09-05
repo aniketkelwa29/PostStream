@@ -2,43 +2,133 @@ package com.PostStream.auth.service;
 
 import com.PostStream.auth.client.InstagramGraphClient;
 import com.PostStream.auth.dto.AccessTokenResponse;
+import com.PostStream.auth.dto.InstagramProfileResponse;
+import com.PostStream.auth.dto.LongLivedTokenResponse;
 import com.PostStream.auth.model.InstagramProperties;
+import com.PostStream.auth.model.SocialAccount;
+import com.PostStream.auth.repository.SocialAccountRepository;
+import com.PostStream.posts.dto.Platform;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.UriBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
+
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
 public class InstagramAuthService {
-    private final InstagramProperties properties;
+
     private final InstagramGraphClient instagramGraphClient;
+    private final SocialAccountRepository socialAccountRepository;
+    private final InstagramProperties properties;
 
-    public String getAuthorizationUrl(String state) {
-        return UriComponentsBuilder.fromHttpUrl("https://www.facebook.com/"
-                        + properties.getApiVersion() + "dialogue/oauth")
-                .queryParam("client_id", properties.getClientId())
-                .queryParam("redirect_uri", properties.getRedirectUri())
-                .queryParam("scope",
-                        String.join(",", "instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement"))
-                .queryParam("state", state).toUriString();
+    public String getAuthorizationUrl(String userId) {
+
+        return UriComponentsBuilder
+                .fromHttpUrl(properties.getAuthUrl())
+                .queryParam(
+                        "client_id",
+                        properties.getClientId()
+                )
+                .queryParam(
+                        "redirect_uri",
+                        properties.getRedirectUri()
+                )
+                .queryParam(
+                        "response_type",
+                        "code"
+                )
+                .queryParam(
+                        "scope",
+                        properties.getScope()
+                )
+                .queryParam(
+                        "state",
+                        userId
+                )
+                .build()
+                .toUriString();
+    }
+    public void connectInstagram(
+            String code,
+            String userId
+    ) {
+
+        AccessTokenResponse tokenResponse =
+                instagramGraphClient
+                        .exchangeAuthorizationCode(code);
+
+        String accessToken =
+                tokenResponse.getAccessToken();
+
+        InstagramProfileResponse profile =
+                instagramGraphClient
+                        .getProfile(accessToken);
+
+        SocialAccount account =
+                socialAccountRepository
+                        .findByUserIdAndPlatform(
+                                userId,
+                                Platform.INSTAGRAM
+                        )
+                        .orElseGet(SocialAccount::new);
+
+        account.setUserId(userId);
+
+        account.setPlatform(
+                Platform.INSTAGRAM
+        );
+
+        account.setUserAccountId(
+                profile.getId()
+        );
+
+        account.setUserName(
+                profile.getUserName()
+        );
+
+        account.setAccessToken(
+                accessToken
+        );
+
+        account.setConnected(true);
+
+        socialAccountRepository.save(account);
     }
 
-    public AccessTokenResponse exchangeCodeForAccessToken(String authorizationCode) {
+    public void refreshToken(String userId) {
 
-        return instagramGraphClient.getWebClient()
-                .get().uri(uriBuilder ->
-                        uriBuilder.scheme("https")
-                                .host("graph.facebook.com")
-                                .path("/" + properties.getApiVersion() + "oauth/access_token")
-                                .queryParam("client_id", properties.getClientId())
-                                .queryParam("client_secret", properties.getClientSecret())
-                                .queryParam("redirect_uri", properties.getRedirectUri())
-                                .queryParam("code", authorizationCode)
-                                .build())
-                .retrieve()
-                .bodyToMono(AccessTokenResponse.class)
-                .block();
+        SocialAccount account =
+                socialAccountRepository
+                        .findByUserIdAndPlatform(
+                                userId,
+                                Platform.INSTAGRAM
+                        )
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "Instagram account is not connected"
+                                )
+                        );
+
+        LongLivedTokenResponse response =
+                instagramGraphClient
+                        .refreshAccessToken(
+                                account.getAccessToken()
+                        );
+
+        account.setAccessToken(
+                response.getAccessToken()
+        );
+
+        if (response.getExpiresIn() != null) {
+
+            account.setTokenExpiry(
+                    LocalDateTime.now()
+                            .plusSeconds(
+                                    response.getExpiresIn()
+                            )
+            );
+        }
+        socialAccountRepository.save(account);
     }
-    
 }

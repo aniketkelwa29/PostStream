@@ -15,9 +15,9 @@ public class InstagramProperties{
 
     private String authUrl;
     private String redirectUri;
-    private String tokenUrl;
+    private String authTokenUrl;
 
     private String graphBaseUrl;
     private String apiVersion;
-
+    private String scope;
 }
