@@ -7,6 +7,7 @@ import com.PostStream.auth.dto.LongLivedTokenResponse;
 import com.PostStream.auth.model.InstagramProperties;
 import com.PostStream.auth.model.SocialAccount;
 import com.PostStream.auth.repository.SocialAccountRepository;
+import com.PostStream.logs.service.ActivityLogService;
 import com.PostStream.posts.dto.Platform;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,7 +18,7 @@ import java.time.LocalDateTime;
 @Service
 @RequiredArgsConstructor
 public class InstagramAuthService {
-
+    private final ActivityLogService activityLogService;
     private final InstagramGraphClient instagramGraphClient;
     private final SocialAccountRepository socialAccountRepository;
     private final InstagramProperties properties;
@@ -131,4 +132,22 @@ public class InstagramAuthService {
         }
         socialAccountRepository.save(account);
     }
+
+    public SocialAccount getConnectedInstagramAccount(String userId)
+    {
+        SocialAccount account =     socialAccountRepository
+                .findByUserIdAndPlatform(userId,Platform.INSTAGRAM)
+                .orElseThrow(()->
+                        new IllegalStateException("Instagram account is not connected"));
+
+        if(!account.isConnected()){
+            throw new IllegalArgumentException("Instagram account is disconnected");
+        }
+
+        if(account.getAccessToken() == null || account.getAccessToken().isBlank()){
+            throw new IllegalArgumentException("Instagram access token is missing");
+        }
+        return account;
+    }
+
 }

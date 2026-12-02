@@ -86,4 +86,9 @@ public class PostService {
     {
         postRepository.deleteAll();
     }
+    public Post updatePostStatus(String postId,PostStatus status){
+Post post = postRepository.findById(postId).orElseThrow(()->new PostNotFoundException());
+post.setStatus(status);
+return postRepository.save(post);
+    }
 }
