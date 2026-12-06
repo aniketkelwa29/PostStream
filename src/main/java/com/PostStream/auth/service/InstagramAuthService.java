@@ -50,89 +50,60 @@ public class InstagramAuthService {
                 .build()
                 .toUriString();
     }
-    public void connectInstagram(
-            String code,
-            String userId
-    ) {
+    public void connectInstagram(String code, String userId) {
+        AccessTokenResponse shortLivedToken =
+                instagramGraphClient.exchangeAuthorizationCode(code);
 
-        AccessTokenResponse tokenResponse =
-                instagramGraphClient
-                        .exchangeAuthorizationCode(code);
+        if (shortLivedToken == null
+                || shortLivedToken.getAccessToken() == null
+                || shortLivedToken.getAccessToken().isBlank()) {
+            throw new IllegalStateException("Instagram did not return an access token");
+        }
 
-        String accessToken =
-                tokenResponse.getAccessToken();
+        LongLivedTokenResponse longLivedToken =
+                instagramGraphClient.exchangeForLongLivedToken(
+                        shortLivedToken.getAccessToken()
+                );
+
+        LocalDateTime tokenExpiry = calculateTokenExpiry(longLivedToken);
+        String accessToken = longLivedToken.getAccessToken();
 
         InstagramProfileResponse profile =
-                instagramGraphClient
-                        .getProfile(accessToken);
+                instagramGraphClient.getProfile(accessToken);
 
-        SocialAccount account =
-                socialAccountRepository
-                        .findByUserIdAndPlatform(
-                                userId,
-                                Platform.INSTAGRAM
-                        )
-                        .orElseGet(SocialAccount::new);
+        SocialAccount account = socialAccountRepository
+                .findByUserIdAndPlatform(userId, Platform.INSTAGRAM)
+                .orElseGet(SocialAccount::new);
 
         account.setUserId(userId);
-
-        account.setPlatform(
-                Platform.INSTAGRAM
-        );
-
-        account.setUserAccountId(
-                profile.getId()
-        );
-
-        account.setUserName(
-                profile.getUserName()
-        );
-
-        account.setAccessToken(
-                accessToken
-        );
-
+        account.setPlatform(Platform.INSTAGRAM);
+        account.setUserAccountId(profile.getId());
+        account.setUserName(profile.getUserName());
+        account.setAccessToken(accessToken);
+        account.setTokenExpiry(tokenExpiry);
         account.setConnected(true);
 
         socialAccountRepository.save(account);
     }
-
     public void refreshToken(String userId) {
+        SocialAccount account = getConnectedInstagramAccount(userId);
+        LocalDateTime currentExpiry = account.getTokenExpiry();
 
-        SocialAccount account =
-                socialAccountRepository
-                        .findByUserIdAndPlatform(
-                                userId,
-                                Platform.INSTAGRAM
-                        )
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "Instagram account is not connected"
-                                )
-                        );
-
-        LongLivedTokenResponse response =
-                instagramGraphClient
-                        .refreshAccessToken(
-                                account.getAccessToken()
-                        );
-
-        account.setAccessToken(
-                response.getAccessToken()
-        );
-
-        if (response.getExpiresIn() != null) {
-
-            account.setTokenExpiry(
-                    LocalDateTime.now()
-                            .plusSeconds(
-                                    response.getExpiresIn()
-                            )
+        if (currentExpiry == null || !currentExpiry.isAfter(LocalDateTime.now())) {
+            throw new IllegalStateException(
+                    "Reconnect Instagram to obtain a valid long-lived token"
             );
         }
+
+        LongLivedTokenResponse refreshedToken =
+                instagramGraphClient.refreshAccessToken(account.getAccessToken());
+
+        LocalDateTime newExpiry = calculateTokenExpiry(refreshedToken);
+
+        account.setAccessToken(refreshedToken.getAccessToken());
+        account.setTokenExpiry(newExpiry);
         socialAccountRepository.save(account);
     }
-
     public SocialAccount getConnectedInstagramAccount(String userId)
     {
         SocialAccount account =     socialAccountRepository
@@ -148,6 +119,19 @@ public class InstagramAuthService {
             throw new IllegalArgumentException("Instagram access token is missing");
         }
         return account;
+    }
+    private LocalDateTime calculateTokenExpiry(LongLivedTokenResponse response) {
+        if (response == null
+                || response.getAccessToken() == null
+                || response.getAccessToken().isBlank()
+                || response.getExpiresIn() == null
+                || response.getExpiresIn() <= 0) {
+            throw new IllegalStateException(
+                    "Instagram did not return a valid long-lived token and expiry"
+            );
+        }
+
+        return LocalDateTime.now().plusSeconds(response.getExpiresIn());
     }
 
 }

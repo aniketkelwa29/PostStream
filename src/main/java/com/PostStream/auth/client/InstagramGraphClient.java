@@ -80,7 +80,18 @@ public class InstagramGraphClient {
                 .bodyToMono(AccessTokenResponse.class)
                 .block();
     }
+    public LongLivedTokenResponse exchangeForLongLivedToken(String shortLivedToken) {
+        String exchangeUrl = properties.getGraphBaseUrl()
+                + "/access_token?grant_type=ig_exchange_token"
+                + "&client_secret={clientSecret}"
+                + "&access_token={accessToken}";
 
+        return webClient.get()
+                .uri(exchangeUrl, properties.getClientSecret(), shortLivedToken)
+                .retrieve()
+                .bodyToMono(LongLivedTokenResponse.class)
+                .block();
+    }
     public InstagramProfileResponse getProfile(
             String accessToken
     ) {

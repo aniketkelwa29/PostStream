@@ -3,6 +3,7 @@ package com.PostStream.worker.publisher.instagram.service;
 import com.PostStream.auth.client.InstagramGraphClient;
 import com.PostStream.auth.model.SocialAccount;
 import com.PostStream.auth.service.InstagramAuthService;
+import com.PostStream.notification.service.NotificationService;
 import com.PostStream.posts.enums.PostStatus;
 import com.PostStream.posts.model.Post;
 import com.PostStream.posts.service.PostService;
@@ -21,7 +22,7 @@ public class ContentPublisherService {
     private final PostService postService;
     private final InstagramAuthService instagramAuthService;
     private final InstagramGraphClient instagramGraphClient;
-
+  private final NotificationService notificationService;
     public String publishPost(String postId){
 Post post =postService.getPostById(postId).orElseThrow(()->new IllegalArgumentException("page not found "+postId));
 
@@ -86,8 +87,8 @@ if(instagramMediaId == null || instagramMediaId.isBlank()){
     throw new IllegalStateException("Instagram did not return a published media Id");
 }
 postService.updatePostStatus(postId,PostStatus.COMPLETED);
-
-return " post Published Successfully. Instagram Media Id :  "+instagramMediaId;
+notificationService.notifyPostPublished(post.getUserId(),postId);
+return " post Published Successfully. Instagram Media Id :  " +instagramMediaId;
 
     }
     private void validatePublicMediaUrl(String mediaUrl){
